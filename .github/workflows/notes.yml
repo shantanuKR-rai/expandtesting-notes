@@ -25,7 +25,10 @@ jobs:
       - run: npm run typecheck
       - run: npx playwright install --with-deps chromium firefox webkit
       - name: Run registration and login
-        run: npm test
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_JSON_OUTPUT_FILE: results.json
+        run: npm test -- --reporter=list,html,json
       - name: Save Playwright report
         id: report
         if: ${{ !cancelled() }}
@@ -44,48 +47,4 @@ jobs:
           RESULT: ${{ job.status }}
           REPORT_URL: ${{ steps.report.outputs.artifact-url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import shutil
-          import smtplib
-          import ssl
-          from email.message import EmailMessage
-          from pathlib import Path
-
-          sender = os.environ['GMAIL_USERNAME']
-          recipient = os.environ['REPORT_RECIPIENT'].strip()
-          password = os.environ['GMAIL_APP_PASSWORD'].replace(' ', '')
-          if not sender or not password or not recipient:
-              raise SystemExit('Configure GMAIL_USERNAME, REPORT_RECIPIENT and GMAIL_APP_PASSWORD in Actions secrets.')
-
-          result = os.environ['RESULT'].upper()
-          message = EmailMessage()
-          message['From'] = sender
-          message['To'] = recipient
-          message['Subject'] = f"Notes Playwright | {result} | Run #{os.environ['GITHUB_RUN_NUMBER']}"
-          lines = [f"Registration and login on Chromium, Firefox and WebKit â€” {result}",
-                   f"Run logs: {os.environ['RUN_URL']}"]
-          if os.environ['REPORT_URL']:
-              lines.append(f"Full report (14 days): {os.environ['REPORT_URL']}")
-
-          report = Path('playwright-report')
-          if (report / 'index.html').is_file():
-              archive = Path(shutil.make_archive('notes-report', 'zip', report))
-              if archive.stat().st_size <= 17 * 1024 * 1024:
-                  lines.append('Extract the attached ZIP and open index.html.')
-                  message.set_content('\n'.join(lines))
-                  message.add_attachment(archive.read_bytes(), maintype='application',
-                                         subtype='zip', filename=archive.name)
-              else:
-                  lines.append('Report exceeds the attachment limit. Download it from GitHub.')
-                  message.set_content('\n'.join(lines))
-          else:
-              lines.append('No HTML report was generated. Check the run logs.')
-              message.set_content('\n'.join(lines))
-
-          with smtplib.SMTP_SSL('smtp.gmail.com', 465, context=ssl.create_default_context(), timeout=30) as smtp:
-              smtp.login(sender, password)
-              smtp.send_message(message)
-          PY
-
+        run: python3 .github/email_report.py
