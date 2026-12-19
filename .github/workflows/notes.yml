@@ -1,4 +1,4 @@
-﻿name: Notes browser tests
+name: Notes browser tests
 
 on:
   workflow_dispatch:
@@ -39,6 +39,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           GMAIL_USERNAME: ${{ secrets.GMAIL_USERNAME }}
+          REPORT_RECIPIENT: ${{ secrets.REPORT_RECIPIENT }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           RESULT: ${{ job.status }}
           REPORT_URL: ${{ steps.report.outputs.artifact-url }}
@@ -53,13 +54,15 @@ jobs:
           from pathlib import Path
 
           sender = os.environ['GMAIL_USERNAME']
+          recipient = os.environ['REPORT_RECIPIENT'].strip()
           password = os.environ['GMAIL_APP_PASSWORD'].replace(' ', '')
-          if not sender or not password:
-              raise SystemExit('Configure GMAIL_USERNAME and GMAIL_APP_PASSWORD in Actions secrets.')
+          if not sender or not password or not recipient:
+              raise SystemExit('Configure GMAIL_USERNAME, REPORT_RECIPIENT and GMAIL_APP_PASSWORD in Actions secrets.')
 
           result = os.environ['RESULT'].upper()
           message = EmailMessage()
-          message['From'] = message['To'] = sender
+          message['From'] = sender
+          message['To'] = recipient
           message['Subject'] = f"Notes Playwright | {result} | Run #{os.environ['GITHUB_RUN_NUMBER']}"
           lines = [f"Registration and login on Chromium, Firefox and WebKit â€” {result}",
                    f"Run logs: {os.environ['RUN_URL']}"]
