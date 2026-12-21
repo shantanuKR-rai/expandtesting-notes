@@ -2,8 +2,6 @@ name: Notes browser tests
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '30 10 * * *' # Daily at 16:00 IST
 
 permissions:
   contents: read
